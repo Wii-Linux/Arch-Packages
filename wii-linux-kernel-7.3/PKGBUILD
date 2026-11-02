@@ -4,16 +4,16 @@ pkgname=(
 	"$pkgbase-headers"
 )
 
-pkgver=7.2.10
+pkgver=7.3.1
 pkgrel=1
 arch=('powerpc')
 url='https://wii-linux.org'
 license=(GPL-2.0-only)
 provides=(linux)
-_kernelname="v7_2_10"
-_out_name="v7_2_10"
-_modname="7.2.10-wii+"
-install=wii-linux-kernel-7.2.install
+_kernelname="v7_3_1"
+_out_name="v7_3_1"
+_modname="7.3.1-wii+"
+install=wii-linux-kernel-7.3.install
 
 source=(
 	"https://wii-linux.org/files/wii_linux_kernel_${_kernelname}-latest.elf"

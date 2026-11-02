@@ -3,7 +3,7 @@
 path="$(wii-boot-path)"
 layout="$(wii-boot-layout)"
 instpath="/usr/lib/wii-linux/kernel"
-ver="v7_2_10"
+ver="v7_3_1"
 
 gumboot() {
 	if ! [ -f "$path/gumboot/gumboot.lst" ]; then
