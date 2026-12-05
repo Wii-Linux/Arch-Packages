@@ -1,5 +1,5 @@
 pkgname=wii-linux-configs
-pkgver=1.2
+pkgver=1.3
 pkgrel=1
 pkgdesc="Wii Linux Configuration files"
 arch=('powerpc')
@@ -16,8 +16,8 @@ source=(
 
 sha256sums=('cd96bd01c92cf1cc2058ec5c3b920e0b35f30f07ad5b5512ad28460eb2092425'
             '0afefd14726cad37f2b59691093a974eadac3beb19a38faf848aabcac5686bb2'
-            '44e6168edf997048169b6f3660866f4f38081add98a4c9d5f31608c6ac9a34f6'
-            'bc4dd27d2a9985edb5b7435b5802ed083a0c8424e114f2917f5c6b758f409ecb'
+            '454a868b2bcc97ab2638da02ca36d2c9e9fefbc604d507763297c13b9406bfa7'
+            '1a01ac3c9c61d8f8d75fde7664e9295ed178e491c8077612e6e121db107f2459'
             '093edeb515d16fdbe5e5955abb7db9367ebb3f076fcc6faf42b4239e5dcfa7b2')
 
 

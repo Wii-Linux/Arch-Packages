@@ -1,9 +1,18 @@
 [Unit]
 Description=Wii Linux first boot setup
+DefaultDependencies=no
+Conflicts=shutdown.target
+After=systemd-remount-fs.service systemd-udevd.service
+Before=local-fs-pre.target local-fs.target sysinit.target shutdown.target
+ConditionPathExists=!/var/lib/wii-linux/first-boot.done
 
 [Service]
 Type=oneshot
+RemainAfterExit=yes
 ExecStart=/var/lib/wii-linux/first-boot.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutSec=120
 
 [Install]
 WantedBy=sysinit.target

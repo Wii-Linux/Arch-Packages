@@ -1,72 +1,88 @@
 #!/bin/sh
-export TERM=linux
-exec > /dev/tty0 2> /dev/tty0
-clear
-echo "Wii Linux First Boot Script"
-sleep 1
+# Wii Linux first boot setup: grow the root partition and filesystem to
+# fill the disk.  Runs early (before local-fs.target), on the live root.
+MARKER=/var/lib/wii-linux/first-boot.done
 
-bye() {
-	echo "Disabling service"
-	rm -f /etc/systemd/system/sysinit.target.wants/wii-linux-first-boot.service
-
-	echo "Bye!  Rebooting in 5 seconds..."
-	sleep 5
-	reboot
+log() {
+	echo "wii-linux-first-boot: $*"
 }
 
+done_() {
+	touch "$MARKER"
+	exit 0
+}
 
-echo "Detecting the root filesystem..."
-ROOT_DEVICE=$(findmnt -no SOURCE /)
-if [ "$ROOT_DEVICE" = "" ]; then
-	echo "Error: Unable to detect the root filesystem"
+# Resolve the root block device via major:minor; the name in /proc/mounts
+# can be /dev/root, PARTUUID=..., etc, and is useless on its own
+MAJMIN=$(findmnt -no MAJ:MIN / | tr -d ' ')
+SYS="/sys/dev/block/$MAJMIN"
+if [ -z "$MAJMIN" ] || [ ! -e "$SYS" ]; then
+	log "unable to identify the root block device, will retry next boot"
 	exit 1
 fi
 
-DISK=$(lsblk -no PKNAME "$ROOT_DEVICE") # Parent disk (e.g. sda)
-PARTITION=$(basename "$ROOT_DEVICE")
-
-DISK="/dev/$DISK"
-PARTITION="/dev/$PARTITION"
-
-echo "Root filesystem detected on: $PARTITION (Disk: $DISK)"
-
-echo "Checking if the root partition is the last on the disk..."
-LAST_PART_NUM=$(fdisk -l "$DISK" | grep "^$DISK" | tail -n 1 | awk '{print $1}' | grep -o '[0-9]*$')
-ROOT_PART_NUM=$(echo "$PARTITION" | grep -o '[0-9]*$')
-
-if [ "$ROOT_PART_NUM" != "$LAST_PART_NUM" ]; then
-	echo "Root partition is not the last partition on the disk"
-	bye
+if [ ! -f "$SYS/partition" ]; then
+	log "root is not a plain partition, nothing to do"
+	done_
 fi
 
-echo "Checking for free space at the end of the disk..."
-DISK_SIZE=$(fdisk -l "$DISK" | grep "Disk $DISK:" | awk '{print $5}')
-PART_END=$(fdisk -l "$DISK" | grep "^$PARTITION" | awk '{print $3}')
+PARTNUM=$(cat "$SYS/partition")
+REAL=$(readlink -f "$SYS")
+PARTNAME=$(basename "$REAL")
+DISKNAME=$(basename "$(dirname "$REAL")")
+PART="/dev/$PARTNAME"
+DISK="/dev/$DISKNAME"
 
-PART_END_BYTES=$((PART_END * 512))
-if [ "$PART_END_BYTES" -gt "$DISK_SIZE" ]; then
-	echo "No free space to expand the partition"
-	bye
+# udev may not have created the nodes yet this early
+i=0
+while [ ! -b "$PART" ] || [ ! -b "$DISK" ]; do
+	i=$((i + 1))
+	if [ "$i" -gt 50 ]; then
+		log "device nodes for $PART / $DISK never appeared, will retry next boot"
+		exit 1
+	fi
+	sleep 0.1
+done
+
+log "root is $PART (partition $PARTNUM of $DISK)"
+OLDSIZE=$(cat "$SYS/size")
+
+# Make sure the root is writable before touching anything
+if ! mount -o remount,rw / 2>/dev/null; then
+	log "unable to remount / read-write, will retry next boot"
+	exit 1
 fi
 
-# Resize the partition
-echo "Resizing the partition using fdisk..."
-(
-	echo e    # Resize
-	echo "$ROOT_PART_NUM"
-	echo ""   # Default (max)
-	echo "w"  # Write to disk
-) | fdisk "$DISK"
-
-echo "Resizing the filesystem..."
-FS_TYPE=$(lsblk -no FSTYPE "$PARTITION")
-
-if [ "$FS_TYPE" = "ext4" ] || [ "$FS_TYPE" = "ext3" ] || [ "$FS_TYPE" = "ext2" ]; then
-	resize2fs "$PARTITION"
-else
-	echo "Unsupported filesystem type: $FS_TYPE, not resizing"
+# GPT keeps a backup header at the end of the disk; move it first so the
+# free space is actually usable
+if [ "$(blkid -o value -s PTTYPE "$DISK" 2>/dev/null)" = "gpt" ]; then
+	sfdisk --relocate gpt-bak-std "$DISK" >/dev/null 2>&1
 fi
 
-echo "Resize completed"
-bye
+# sfdisk only grows into free space directly after the partition, so this
+# is a no-op if the partition isn't last or the disk is already full
+if ! echo ", +" | sfdisk --no-reread --no-tell-kernel -q -N "$PARTNUM" "$DISK"; then
+	log "sfdisk failed to resize the partition, skipping"
+	done_
+fi
 
+# Tell the kernel about the new size (works on a mounted partition)
+partx -u --nr "$PARTNUM" "$DISK" || partx -u "$DISK"
+
+NEWSIZE=$(cat "$SYS/size")
+if [ "$NEWSIZE" -le "$OLDSIZE" ]; then
+	log "partition did not grow, nothing more to do"
+	done_
+fi
+log "partition grown from $OLDSIZE to $NEWSIZE sectors"
+
+FS_TYPE=$(blkid -o value -s TYPE "$PART")
+case "$FS_TYPE" in
+	ext2|ext3|ext4) resize2fs "$PART" ;;
+	btrfs)          btrfs filesystem resize max / ;;
+	xfs)            xfs_growfs / ;;
+	*)              log "unsupported filesystem '$FS_TYPE', not resizing" ;;
+esac
+
+log "done"
+done_
