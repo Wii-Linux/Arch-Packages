@@ -1,7 +1,7 @@
 pkgbase=npll
 pkgname=(npll npll-mini)
-pkgver=0.6
-pkgrel=1
+pkgver=0.7
+pkgrel=2
 pkgdesc="Universal Nintendo PowerPC Linux Bootloader"
 arch=('powerpc')
 url="https://wii-linux.org"
@@ -9,7 +9,7 @@ license=(GPL-2.0-only)
 
 source=("git+https://github.com/Wii-Linux/NPLL#tag=v${pkgver}"
         "https://github.com/devkitPro/gamecube-tools/raw/3b7f914df771d4b779d88607ceed2ec9264ff93a/elftool/elf2dol.c")
-sha256sums=('3a1bb6ea83af43df9c3c6047bd5ac69d7b0c2cae8201d0cace4ffb63e2eb692c'
+sha256sums=('f0b1f7f3ccafc6504dade3582b3fdb080453d461f9aff221a3cee74d19e83591'
             '9c6433c983db1d72c933e81ce8aad5a3ee79efc1bc08fbc817021eaf4294217c')
 makedepends=(
 	'gcc'
@@ -42,6 +42,8 @@ package_npll() {
 
 	mkdir -p "${pkgdir}/usr/lib/npll"
 	cp "${srcdir}/NPLL/bin/"* "${pkgdir}/usr/lib/npll/"
+	mkdir -p "${pkgdir}/usr/lib/npll/hbc"
+	cp "${srcdir}/NPLL/assets/hbc/"* "${pkgdir}/usr/lib/npll/hbc/"
 }
 
 package_npll-mini() {
