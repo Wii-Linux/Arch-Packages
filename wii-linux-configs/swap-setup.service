@@ -1,0 +1,11 @@
+[Unit]
+Description=Wii Linux swap setup (zswap or zram)
+After=swap.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/var/lib/wii-linux/swap-setup.sh
+
+[Install]
+WantedBy=multi-user.target
